@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>iDotMatrix Web</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header>
+  <h1>iDotMatrix <span>Web</span></h1>
+  <div class="conn">
+    <span id="status" class="badge">Sin conexión</span>
+    <input id="address" placeholder="auto o dirección" list="found" aria-label="Dirección del panel">
+    <datalist id="found"></datalist>
+    <button id="scan">Buscar</button>
+    <button id="connect" class="primary">Conectar</button>
+    <button id="disconnect">Desconectar</button>
+    <label>Panel <select id="size"><option value="16">16×16</option><option value="32" selected>32×32</option><option value="64">64×64</option></select></label>
+  </div>
+</header>
+
+<nav id="tabs">
+  <button data-tab="screen" class="on">Pantalla</button>
+  <button data-tab="text">Texto</button>
+  <button data-tab="media">Imagen y GIF</button>
+  <button data-tab="draw">Dibujar</button>
+  <button data-tab="color">Color y efectos</button>
+  <button data-tab="time">Reloj y crono</button>
+  <button data-tab="score">Marcador</button>
+  <button data-tab="weather">El tiempo</button>
+  <button data-tab="lab">Sonido y avanzado</button>
+</nav>
+
+<main>
+<section id="screen" class="on">
+  <div class="card"><h2>Pantalla</h2>
+    <div class="row"><button data-do="screen" data-on="true">Encender</button><button data-do="screen" data-on="false">Apagar</button></div>
+    <div class="row"><button data-do="flip" data-flip="true">Girar 180°</button><button data-do="flip" data-flip="false">Posición normal</button></div>
+    <div class="row"><button data-do="freeze">Congelar / descongelar</button></div>
+  </div>
+  <form class="card" data-do="brightness"><h2>Brillo</h2>
+    <label>Nivel <output>80</output>%<input type="range" name="value" min="5" max="100" value="80"></label>
+    <button class="primary">Aplicar brillo</button>
+  </form>
+  <form class="card" data-do="time"><h2>Fecha y hora</h2>
+    <label>Fecha y hora (vacío = ahora)<input type="datetime-local" name="datetime" step="1"></label>
+    <button class="primary">Sincronizar</button>
+  </form>
+  <form class="card" data-do="eco"><h2>Modo eco</h2>
+    <label class="check"><input type="checkbox" name="enabled" checked> Activado</label>
+    <div class="row"><label>Desde<input type="time" name="start" value="23:00" required></label><label>Hasta<input type="time" name="end" value="08:00" required></label></div>
+    <label>Brillo en ese horario <output>10</output>%<input type="range" name="light" min="5" max="100" value="10"></label>
+    <button class="primary">Guardar modo eco</button>
+  </form>
+  <form class="card" data-do="password" data-confirm="¿Poner contraseña al panel? La librería no sabe autenticarse después; para quitarla hay que restablecer el aparato."><h2>Contraseña</h2>
+    <label>6 dígitos<input name="password" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required></label>
+    <button>Establecer contraseña</button>
+  </form>
+  <div class="card"><h2>Mantenimiento</h2>
+    <p>Reiniciar arregla muchos cuelgues (deja el brillo al 80%).</p>
+    <div class="row"><button data-do="reset">Reiniciar</button>
+    <button class="danger" data-do="factory-reset" data-confirm="Se borrarán los datos guardados en el panel. ¿Continuar?">Borrar datos del panel</button></div>
+  </div>
+</section>
+
+<section id="text">
+  <form class="card wide" data-do="text"><h2>Texto</h2>
+    <label>Mensaje<input name="text" maxlength="200" value="¡Hola!" required></label>
+    <div class="row">
+      <label>Animación<select name="mode"><option value="0">Fijo</option><option value="1" selected>Desplazar a la izquierda</option><option value="2">Desplazar a la derecha</option><option value="3">Subir</option><option value="4">Bajar</option><option value="5">Parpadeo</option><option value="6">Fundido</option><option value="7">Tetris</option><option value="8">Relleno</option></select></label>
+      <label>Velocidad <output>95</output><input type="range" name="speed" min="1" max="100" value="95"></label>
+    </div>
+    <div class="row">
+      <label>Color del texto<select name="color_mode"><option value="0">Blanco</option><option value="1" selected>El que elija</option><option value="2">Arcoíris 1</option><option value="3">Arcoíris 2</option><option value="4">Arcoíris 3</option><option value="5">Arcoíris 4</option></select></label>
+      <label>Color<input type="color" name="color" value="#ff3355"></label>
+      <label>Fondo<select name="bg_mode"><option value="0">Negro</option><option value="1">De color</option></select></label>
+      <label>Color de fondo<input type="color" name="bg_color" value="#001a66"></label>
+    </div>
+    <div class="row">
+      <label>Fuente<select name="font"><option value="dejavu">DejaVu Bold</option><option value="rain">Rain (la del cliente)</option></select></label>
+      <label>Tamaño<input type="number" name="font_size" min="6" max="40" value="16"></label>
+      <label>Carácter<select name="glyph"><option value="16x32">16×32 (normal)</option><option value="8x16">8×16 (experimental)</option></select></label>
+      <label>Otra fuente (.ttf/.otf)<input type="file" name="font" accept=".ttf,.otf"></label>
+    </div>
+    <button class="primary">Enviar texto</button>
+  </form>
+</section>
+
+<section id="media">
+  <form class="card" data-do="image"><h2>Imagen</h2>
+    <label>Archivo<input type="file" name="file" accept="image/*" required></label>
+    <img class="preview" alt="Vista previa">
+    <label>Ajuste<select name="fit"><option value="contain">Completa, con bordes</option><option value="cover">Rellenar y recortar</option><option value="stretch">Estirar</option></select></label>
+    <label class="check"><input type="checkbox" name="pixelated"> Es pixel art (no suavizar)</label>
+    <label class="check"><input type="checkbox" name="raw"> Enviar PNG sin procesar</label>
+    <button class="primary">Enviar imagen</button>
+  </form>
+  <form class="card" data-do="gif"><h2>GIF animado</h2>
+    <label>Archivo<input type="file" name="file" accept="image/gif" required></label>
+    <img class="preview" alt="Vista previa">
+    <label>Ajuste<select name="fit"><option value="contain">Completo, con bordes</option><option value="cover">Rellenar y recortar</option><option value="stretch">Estirar</option></select></label>
+    <label class="check"><input type="checkbox" name="raw"> Enviar sin procesar</label>
+    <p>Al procesarlo se usan como máximo 64 fotogramas.</p>
+    <button class="primary">Enviar GIF</button>
+  </form>
+</section>
+
+<section id="draw">
+  <div class="card wide"><h2>Dibujar</h2>
+    <div class="row">
+      <label>Color<input type="color" id="pen" value="#00e5ff"></label>
+      <button id="eraser" aria-pressed="false">Goma</button>
+      <button id="clear">Limpiar</button>
+      <button id="save">Descargar PNG</button>
+      <label>Abrir PNG<input type="file" id="load" accept="image/*"></label>
+      <label class="check"><input type="checkbox" id="live"> Pintar en el panel al momento</label>
+    </div>
+    <canvas id="canvas" width="640" height="640" aria-label="Lienzo de píxeles"></canvas>
+    <div class="row"><button id="sendDrawing" class="primary">Enviar dibujo</button>
+      <button data-do="diy-mode" data-mode="1">Activar modo dibujo</button>
+      <button data-do="diy-mode" data-mode="0">Salir del modo dibujo</button></div>
+  </div>
+</section>
+
+<section id="color">
+  <form class="card" data-do="fill"><h2>Color sólido</h2>
+    <label>Color<input type="color" name="color" value="#ff8800"></label>
+    <button class="primary">Rellenar pantalla</button>
+  </form>
+  <form class="card" data-do="effect" id="effectForm"><h2>Efectos</h2>
+    <label>Estilo<select name="style"><option value="0">Arcoíris horizontal</option><option value="1">Píxeles de colores sobre negro</option><option value="2">Píxeles blancos, fondo cambiante</option><option value="3">Arcoíris vertical</option><option value="4">Diagonal derecha</option><option value="5">Diagonal izquierda sobre negro</option><option value="6">Píxeles de colores</option></select></label>
+    <div class="row" id="colors"><input type="color" value="#ff0000" aria-label="Color 1"><input type="color" value="#00ff00" aria-label="Color 2"><input type="color" value="#0000ff" aria-label="Color 3"></div>
+    <div class="row"><button type="button" id="addColor">+ color</button><button type="button" id="delColor">− color</button></div>
+    <button class="primary">Iniciar efecto</button>
+  </form>
+</section>
+
+<section id="time">
+  <form class="card" data-do="clock"><h2>Reloj</h2>
+    <label>Estilo<select name="style"><option value="0">Normal</option><option value="1">Navidad</option><option value="2">Carreras</option><option value="3">Invertido a pantalla completa</option><option value="4">Reloj de arena animado</option><option value="5">Marco 1</option><option value="6">Marco 2</option><option value="7">Marco 3</option></select></label>
+    <label>Color<input type="color" name="color" value="#ffffff"></label>
+    <label class="check"><input type="checkbox" name="date" checked> Mostrar fecha</label>
+    <label class="check"><input type="checkbox" name="h24" checked> Formato 24 h</label>
+    <button class="primary">Mostrar reloj</button>
+    <div class="row"><button type="button" data-do="time-indicator" data-on="true">Indicador sí</button><button type="button" data-do="time-indicator" data-on="false">Indicador no</button></div>
+  </form>
+  <div class="card"><h2>Cronómetro</h2>
+    <div class="row"><button data-do="chronograph" data-mode="1">Iniciar</button><button data-do="chronograph" data-mode="2">Pausar</button><button data-do="chronograph" data-mode="3">Continuar</button><button data-do="chronograph" data-mode="0">Poner a cero</button></div>
+  </div>
+  <form class="card" data-do="countdown"><h2>Cuenta atrás</h2>
+    <div class="row"><label>Minutos<input type="number" name="minutes" min="0" max="99" value="5"></label><label>Segundos<input type="number" name="seconds" min="0" max="59" value="0"></label></div>
+    <div class="row"><button class="primary" name="mode" value="1">Iniciar</button><button name="mode" value="2">Pausar</button><button name="mode" value="3">Reanudar</button><button name="mode" value="0">Desactivar</button></div>
+  </form>
+</section>
+
+<section id="score">
+  <form class="card wide" data-do="scoreboard" id="scoreForm"><h2>Marcador</h2>
+    <div class="score">
+      <div><input type="number" name="left" min="0" max="999" value="0" aria-label="Puntos izquierda"><button type="button" data-score="left:1">+1</button><button type="button" data-score="left:-1">−1</button></div>
+      <b>:</b>
+      <div><input type="number" name="right" min="0" max="999" value="0" aria-label="Puntos derecha"><button type="button" data-score="right:1">+1</button><button type="button" data-score="right:-1">−1</button></div>
+    </div>
+    <div class="row"><button class="primary">Enviar marcador</button><button type="button" id="zero">0 : 0</button></div>
+  </form>
+</section>
+
+<section id="weather">
+  <form class="card wide" data-do="weather"><h2>El tiempo</h2>
+    <p>Necesita una clave gratuita de <a href="https://www.weatherapi.com/" target="_blank" rel="noopener">weatherapi.com</a>. También puedes definir la variable <code>WEATHER_API_KEY</code>.</p>
+    <label>Ciudad<input name="city" required></label>
+    <label>Clave API<input type="password" name="api_key" autocomplete="off"></label>
+    <label class="check"><input type="checkbox" name="forecast"> Previsión animada de las próximas 6 horas</label>
+    <button class="primary">Mostrar el tiempo</button>
+  </form>
+</section>
+
+<section id="lab">
+  <div class="card"><h2>Ritmo</h2>
+    <p>El muñeco que baila, y parar la animación.</p>
+    <div class="row"><button data-do="dance" data-beats="20">Hacer bailar</button><button data-do="stop-rhythm">Parar ritmo</button></div>
+  </div>
+  <form class="card" data-do="image-rhythm"><h2>Ritmo manual</h2>
+    <label>Valor<input type="number" name="value" min="0" max="255" value="1"></label><button>Enviar</button>
+  </form>
+  <p class="note">Funciones experimentales: la librería no sabe qué hacen algunas, o avisa de que no funcionan.</p>
+  <form class="card" data-do="mic-type"><h2>Tipo de micrófono</h2><label>Valor<input type="number" name="value" min="0" max="255" value="0"></label><button>Enviar</button></form>
+  <form class="card" data-do="speed"><h2>Velocidad (sin documentar)</h2><label>Valor<input type="number" name="value" min="0" max="255" value="50"></label><button>Enviar</button></form>
+  <form class="card" data-do="joint"><h2>Modo «joint» (sin documentar)</h2><label>Valor<input type="number" name="value" min="0" max="255" value="0"></label><button>Enviar</button></form>
+  <div class="card"><h2>Ubicación del equipo</h2><p>Incompleta en la librería: falta el cifrado correcto.</p><button data-do="location">Probar</button></div>
+  <form class="card wide" data-do="raw" data-confirm="Un paquete incorrecto puede colgar el panel. ¿Enviar?"><h2>Paquete en bruto</h2>
+    <label>Bytes en hexadecimal<input name="hex" placeholder="05 00 07 01 01" required></label><button>Enviar bytes</button>
+  </form>
+</section>
+</main>
+
+<div id="toast" role="status" aria-live="polite"></div>
+<details id="history"><summary>Historial</summary><ul></ul></details>
+<script src="/static/app.js"></script>
+</body>
+</html>

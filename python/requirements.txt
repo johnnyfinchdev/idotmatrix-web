@@ -1,0 +1,7 @@
+idotmatrix==0.0.9
+flask>=3.0
+pillow
+bleak
+cryptography
+requests
+numpy
