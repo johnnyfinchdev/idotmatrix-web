@@ -123,6 +123,14 @@ body.solo nav,body.solo h1,body.solo #history{display:none}body.solo main{max-wi
     <div class="row"><button id="petSound" aria-pressed="true">Sonido: sí</button><button id="petTune">Tocar melodía</button></div>
     <p id="petAge"></p>
   </div>
+  <form class="card wide" id="alarmForm"><h2>Despertador (suena el panel)</h2>
+    <div class="row"><label>Hora<input type="time" name="time" value="08:00" required></label>
+      <label>Duración<select name="seconds"><option value="10">10 segundos</option><option value="30">30 segundos</option><option value="60">1 minuto</option></select></label></div>
+    <div class="row"><label class="check"><input type="checkbox" name="day" value="0"> L</label><label class="check"><input type="checkbox" name="day" value="1"> M</label><label class="check"><input type="checkbox" name="day" value="2"> X</label><label class="check"><input type="checkbox" name="day" value="3"> J</label><label class="check"><input type="checkbox" name="day" value="4"> V</label><label class="check"><input type="checkbox" name="day" value="5"> S</label><label class="check"><input type="checkbox" name="day" value="6"> D</label></div>
+    <p>Sin días marcados suena una sola vez.</p>
+    <div class="row"><button class="primary">Poner alarma</button><button type="button" id="alarmDel">Quitar</button><button type="button" id="alarmTest">Probar zumbador</button></div>
+    <p>Sustituye la alarma anterior. Tras sonar, el panel puede tardar unos 3 minutos en aceptar otra animación.</p>
+  </form>
 </section>
 
 <section id="text">
@@ -319,7 +327,7 @@ async function openGatt() {
         await limit(notify.startNotifications(), 5000, "avisos");
         notify.addEventListener("characteristicvaluechanged", e => {
           const v = new Uint8Array(e.target.value.buffer);
-          if (v[0] === 5 && v[2] === 1 && ackResolve) ackResolve(v[4]);
+          if (v[0] === 5 && (v[2] === 1 || (v[2] === 0 && v[3] === 128)) && ackResolve) ackResolve(v[4]);
         });
       } catch (e) { note("Sin avisos del panel (se envía igual): " + e.message); }
       chunk = 509;
@@ -421,6 +429,29 @@ const sendGif = gif => run(async () => {
     const state = await ack;
     clearTimeout(timer); ackResolve = null;
     if (state === 0 || state === 2) throw new Error("El panel ha rechazado el GIF" + (state === 2 ? " (sin espacio)." : "."));
+  }
+});
+
+/* alarma: la unica forma conocida de hacer sonar el zumbador (ranura 0) */
+function alarmPayloads(gif, a) {
+  const out = [];
+  for (let i = 0; i < gif.length; i += 4096) {
+    const part = gif.slice(i, i + 4096);
+    out.push(Uint8Array.from([...le(part.length + 24, 2), 0, 128, 0, a.flags, a.hour, a.minute, ...le(a.seconds, 2), 1, 1,
+      i ? 2 : 0, ...le(gif.length, 4), ...le(crc32(gif), 4), 0, 0, 20, ...part]));
+  }
+  return out;
+}
+const alarmOff = a => [12, 0, 0, 128, 0, a.flags & 254, a.hour, a.minute, ...le(a.seconds, 2), 1, 1];
+const sendAlarm = (gif, a) => run(async () => {
+  await write(Uint8Array.from(timePacket(new Date())), true);      // la alarma necesita la hora
+  for (const block of alarmPayloads(gif, a)) {
+    let timer;
+    const ack = new Promise(resolve => { ackResolve = resolve; timer = setTimeout(resolve, DEMO ? 0 : 5000); });
+    await write(block, true);
+    const state = await ack;
+    clearTimeout(timer); ackResolve = null;
+    if (!DEMO && state !== 3) throw new Error("El panel no ha confirmado la alarma.");
   }
 });
 
@@ -945,6 +976,33 @@ setInterval(() => {                             // vista previa en la interfaz
 setInterval(() => { tick(); draw(); if (onPanel) sync(); }, 15000);
 $("#disconnect").addEventListener("click", () => (onPanel = null));
 window.petFrame = frame;
+/* despertador: enseña la mascota contenta mientras suena */
+const ALARM = KEY + "alarma";
+async function setAlarm(hour, minute, flags, seconds) {
+  if (!device) throw new Error("Primero pulsa Conectar.");
+  const a = { hour, minute, flags, seconds };
+  await sendAlarm(encodeGif(frames("feliz")), a);
+  onPanel = null;                               // el panel enseña la alarma como vista previa
+  try { localStorage.setItem(ALARM, JSON.stringify(a)); } catch { /* sin guardado */ }
+}
+$("#alarmForm").onsubmit = event => {
+  event.preventDefault();
+  const data = new FormData(event.target);
+  const [hour, minute] = data.get("time").split(":").map(Number);
+  const flags = data.getAll("day").reduce((f, d) => f | (1 << (Number(d) + 1)), 1);
+  busy(event.submitter, () => setAlarm(hour, minute, flags, Number(data.get("seconds"))), "Alarma puesta");
+};
+$("#alarmDel").onclick = e => busy(e.target, () => {
+  let a = { hour: 8, minute: 0, flags: 1, seconds: 10 };
+  try { a = { ...a, ...JSON.parse(localStorage.getItem(ALARM)) }; } catch { /* sin guardado */ }
+  return send(alarmOff(a));
+}, "Alarma quitada");
+$("#alarmTest").onclick = e => busy(e.target, async () => {
+  const when = new Date(Date.now() + 60000);
+  if (when.getSeconds() > 45 || when.getSeconds() < 1) when.setTime(when.getTime() + 30000);   // margen
+  await setAlarm(when.getHours(), when.getMinutes(), 1, 10);
+  toast(`Sonará a las ${String(when.getHours()).padStart(2, "0")}:${String(when.getMinutes()).padStart(2, "0")}`);
+}, null);
 soundLabel(); tick(); draw();
 /* direccion .../mascota: solo la mascota */
 if (/\/mascota(\/|\/index\.html)?$/.test(location.pathname)) {
