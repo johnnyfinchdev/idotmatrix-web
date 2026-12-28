@@ -1,0 +1,748 @@
+<!doctype html>
+<!-- Protocolo portado de derkalle4/python3-idotmatrix-library (GPLv3). Licencia: GPLv3 -->
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>iDotMatrix 32</title>
+<style>
+:root{--bg:#0d0f14;--card:#171a22;--line:#2b303c;--text:#e9ecf2;--muted:#98a0b0;--accent:#ff3d71;--ok:#2fd67b;--bad:#ff6b6b}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg) radial-gradient(#1b1f29 1px,transparent 1px) 0 0/16px 16px;color:var(--text);font:15px/1.45 system-ui,sans-serif}
+header,nav,main,#history{max-width:980px;margin:0 auto;padding:0 16px}
+header{padding-top:20px}
+h1{margin:0 0 12px;font:700 26px ui-monospace,monospace}h1 span{color:var(--accent)}
+h2{margin:0;font-size:16px}
+p{margin:0;color:var(--muted)}a{color:var(--accent)}
+.conn,.row{display:flex;flex-wrap:wrap;gap:8px;align-items:end}
+.conn{align-items:center}.conn input{width:170px}
+label{display:flex;flex-direction:column;gap:4px;color:var(--muted);font-size:13px;flex:1;min-width:110px}
+.conn label{flex-direction:row;align-items:center;flex:0}
+label.check{flex-direction:row;align-items:center;flex:0 0 auto}
+input,select,button{font:inherit;color:var(--text);background:#0f1117;border:1px solid var(--line);border-radius:8px;padding:8px 10px;min-height:40px;max-width:100%}
+input[type=color]{padding:3px;width:64px;cursor:pointer}
+input[type=range]{padding:0;border:0;accent-color:var(--accent)}
+input[type=checkbox]{min-height:0;accent-color:var(--accent)}
+button{cursor:pointer;background:#232834}
+button:hover{border-color:var(--accent)}
+button:disabled{opacity:.5;cursor:wait}
+button.primary,button[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+button.danger{color:var(--bad);border-color:var(--bad)}
+:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.badge{padding:4px 12px;border-radius:99px;border:1px solid var(--bad);color:var(--bad)}
+.badge.ok{border-color:var(--ok);color:var(--ok)}
+nav{display:flex;gap:6px;overflow-x:auto;margin-top:16px;padding-bottom:6px}
+nav button{white-space:nowrap}nav button.on{border-color:var(--accent);color:var(--accent)}
+section{display:none;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));gap:14px;padding-top:12px;align-items:start}
+section.on{display:grid}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:12px;min-width:0}
+.wide,.note{grid-column:1/-1}
+canvas{width:100%;max-width:520px;aspect-ratio:1;align-self:center;background:#000;border-radius:8px;touch-action:none;cursor:crosshair}
+.preview{width:160px;height:160px;object-fit:contain;background:#000;border-radius:8px;image-rendering:pixelated}
+.preview:not([src]){display:none}
+.score{display:flex;justify-content:center;align-items:center;gap:16px}
+.score div{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.score input{grid-column:1/-1;width:130px;font:700 40px ui-monospace,monospace;text-align:center}
+.score b{font-size:40px}
+#toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);padding:10px 18px;border-radius:10px;background:#222734;border:1px solid var(--line);opacity:0;pointer-events:none;transition:opacity .2s;max-width:92vw;z-index:2}
+#toast.show{opacity:1}#toast.bad{border-color:var(--bad);color:var(--bad)}
+#history{margin-top:24px;margin-bottom:80px;color:var(--muted)}
+</style>
+</head>
+<body>
+<header>
+  <h1>iDotMatrix <span>Web</span></h1>
+  <div class="conn">
+    <span id="status" class="badge">Sin conexión</span>
+    <button id="connect" class="primary">Conectar</button>
+    <button id="connectAll">Ver todos</button>
+    <button id="disconnect">Desconectar</button>
+  </div>
+  <p id="unsupported" hidden>Este navegador no permite Bluetooth. Abre la página con Chrome en Android, con una dirección https.</p>
+</header>
+
+<nav id="tabs">
+  <button data-tab="screen" class="on">Pantalla</button>
+  <button data-tab="text">Texto</button>
+  <button data-tab="media">Imagen y GIF</button>
+  <button data-tab="draw">Dibujar</button>
+  <button data-tab="color">Color y efectos</button>
+  <button data-tab="time">Reloj y crono</button>
+  <button data-tab="score">Marcador</button>
+  <button data-tab="weather">El tiempo</button>
+  <button data-tab="lab">Sonido y avanzado</button>
+</nav>
+
+<main>
+<section id="screen" class="on">
+  <div class="card"><h2>Pantalla</h2>
+    <div class="row"><button data-do="screen" data-on="true">Encender</button><button data-do="screen" data-on="false">Apagar</button></div>
+    <div class="row"><button data-do="flip" data-flip="true">Girar 180°</button><button data-do="flip" data-flip="false">Posición normal</button></div>
+    <div class="row"><button data-do="freeze">Congelar / descongelar</button></div>
+  </div>
+  <form class="card" data-do="brightness"><h2>Brillo</h2>
+    <label><span>Nivel <output>80</output>%</span><input type="range" name="value" min="5" max="100" value="80"></label>
+    <button class="primary">Aplicar brillo</button>
+  </form>
+  <form class="card" data-do="time"><h2>Fecha y hora</h2>
+    <label>Fecha y hora (vacío = ahora)<input type="datetime-local" name="datetime" step="1"></label>
+    <button class="primary">Sincronizar</button>
+  </form>
+  <form class="card" data-do="eco"><h2>Modo eco</h2>
+    <label class="check"><input type="checkbox" name="enabled" checked> Activado</label>
+    <div class="row"><label>Desde<input type="time" name="start" value="23:00" required></label><label>Hasta<input type="time" name="end" value="08:00" required></label></div>
+    <label><span>Brillo en ese horario <output>10</output>%</span><input type="range" name="light" min="5" max="100" value="10"></label>
+    <button class="primary">Guardar modo eco</button>
+  </form>
+  <form class="card" data-do="password" data-confirm="¿Poner contraseña al panel? Apúntala bien: quizá haya que restablecer el aparato para quitarla."><h2>Contraseña</h2>
+    <label>6 dígitos<input name="password" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required></label>
+    <button>Establecer contraseña</button>
+  </form>
+  <form class="card" data-do="unlock"><h2>Desbloquear</h2>
+    <p>Envía la contraseña a un panel que la tenga puesta (sin comprobar).</p>
+    <label>6 dígitos<input name="password" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required></label><button>Desbloquear</button>
+  </form>
+  <div class="card"><h2>Mantenimiento</h2>
+    <p>Reiniciar arregla muchos cuelgues (deja el brillo al 80%).</p>
+    <div class="row"><button data-do="reset">Reiniciar</button>
+    <button class="danger" data-do="factory-reset" data-confirm="Se borrarán los datos guardados en el panel. ¿Continuar?">Borrar datos del panel</button></div>
+  </div>
+</section>
+
+<section id="text">
+  <form class="card wide" data-do="text"><h2>Texto</h2>
+    <label>Mensaje<input name="text" maxlength="200" value="¡Hola!" required></label>
+    <div class="row">
+      <label>Animación<select name="mode"><option value="0">Fijo</option><option value="1" selected>Desplazar a la izquierda</option><option value="2">Desplazar a la derecha</option><option value="3">Subir</option><option value="4">Bajar</option><option value="5">Parpadeo</option><option value="6">Fundido</option><option value="7">Tetris</option><option value="8">Relleno</option></select></label>
+      <label><span>Velocidad <output>95</output></span><input type="range" name="speed" min="1" max="100" value="95"></label>
+    </div>
+    <div class="row">
+      <label>Color del texto<select name="color_mode"><option value="0">Blanco</option><option value="1" selected>El que elija</option><option value="2">Arcoíris 1</option><option value="3">Arcoíris 2</option><option value="4">Arcoíris 3</option><option value="5">Arcoíris 4</option></select></label>
+      <label>Color<input type="color" name="color" value="#ff3355"></label>
+      <label>Fondo<select name="bg_mode"><option value="0">Negro</option><option value="1">De color</option></select></label>
+      <label>Color de fondo<input type="color" name="bg_color" value="#001a66"></label>
+    </div>
+    <div class="row">
+      <label>Fuente<select name="font"><option value="sans-serif">Normal</option><option value="monospace">Monoespaciada</option><option value="serif">Con remates</option></select></label>
+      <label>Tamaño<input type="number" name="font_size" min="6" max="32" value="20"></label>
+      <label>Carácter<select name="glyph"><option value="16x32">16×32 (normal)</option><option value="8x16">8×16 (experimental)</option></select></label>
+      <label>Otra fuente (.ttf/.otf)<input type="file" name="fontfile" accept=".ttf,.otf"></label>
+    </div>
+    <button class="primary">Enviar texto</button>
+  </form>
+</section>
+
+<section id="media">
+  <form class="card" data-do="image"><h2>Imagen</h2>
+    <label>Archivo<input type="file" name="file" accept="image/*" required></label>
+    <img class="preview" alt="Vista previa">
+    <label>Ajuste<select name="fit"><option value="contain">Completa, con bordes</option><option value="cover">Rellenar y recortar</option><option value="stretch">Estirar</option></select></label>
+    <label class="check"><input type="checkbox" name="pixelated"> Es pixel art (no suavizar)</label>
+    <label>Método de envío<select name="method"><option value="png">Como el cliente (PNG)</option><option value="gif">Como GIF (si no se ve)</option></select></label>
+    <button class="primary">Enviar imagen</button>
+  </form>
+  <form class="card" data-do="gif"><h2>GIF animado</h2>
+    <label>Archivo<input type="file" name="file" accept="image/gif" required></label>
+    <img class="preview" alt="Vista previa">
+    <label>Ajuste<select name="fit"><option value="contain">Completo, con bordes</option><option value="cover">Rellenar y recortar</option><option value="stretch">Estirar</option></select></label>
+    <label class="check"><input type="checkbox" name="raw"> Enviar sin procesar</label>
+    <p>Al procesarlo se usan como máximo 64 fotogramas.</p>
+    <button class="primary">Enviar GIF</button>
+  </form>
+</section>
+
+<section id="draw">
+  <div class="card wide"><h2>Dibujar</h2>
+    <div class="row">
+      <label>Color<input type="color" id="pen" value="#00e5ff"></label>
+      <button id="eraser" aria-pressed="false">Goma</button>
+      <button id="clear">Limpiar</button>
+      <button id="save">Descargar PNG</button>
+      <label>Abrir PNG<input type="file" id="load" accept="image/*"></label>
+      <label class="check"><input type="checkbox" id="live"> Pintar en el panel al momento</label>
+    </div>
+    <canvas id="canvas" width="640" height="640" aria-label="Lienzo de píxeles"></canvas>
+    <div class="row"><button id="sendDrawing" class="primary">Enviar dibujo</button>
+      <button data-do="diy-mode" data-mode="1">Activar modo dibujo</button>
+      <button data-do="diy-mode" data-mode="0">Salir del modo dibujo</button></div>
+  </div>
+</section>
+
+<section id="color">
+  <form class="card" data-do="fill"><h2>Color sólido</h2>
+    <label>Color<input type="color" name="color" value="#ff8800"></label>
+    <button class="primary">Rellenar pantalla</button>
+  </form>
+  <form class="card" data-do="effect" id="effectForm"><h2>Efectos</h2>
+    <label>Estilo<select name="style"><option value="0">Arcoíris horizontal</option><option value="1">Píxeles de colores sobre negro</option><option value="2">Píxeles blancos, fondo cambiante</option><option value="3">Arcoíris vertical</option><option value="4">Diagonal derecha</option><option value="5">Diagonal izquierda sobre negro</option><option value="6">Píxeles de colores</option></select></label>
+    <div class="row" id="colors"><input type="color" value="#ff0000" aria-label="Color 1"><input type="color" value="#00ff00" aria-label="Color 2"><input type="color" value="#0000ff" aria-label="Color 3"></div>
+    <div class="row"><button type="button" id="addColor">+ color</button><button type="button" id="delColor">− color</button></div>
+    <button class="primary">Iniciar efecto</button>
+  </form>
+</section>
+
+<section id="time">
+  <form class="card" data-do="clock"><h2>Reloj</h2>
+    <label>Estilo<select name="style"><option value="0">Normal</option><option value="1">Navidad</option><option value="2">Carreras</option><option value="3">Invertido a pantalla completa</option><option value="4">Reloj de arena animado</option><option value="5">Marco 1</option><option value="6">Marco 2</option><option value="7">Marco 3</option></select></label>
+    <label>Color<input type="color" name="color" value="#ffffff"></label>
+    <label class="check"><input type="checkbox" name="date" checked> Mostrar fecha</label>
+    <label class="check"><input type="checkbox" name="h24" checked> Formato 24 h</label>
+    <button class="primary">Mostrar reloj</button>
+    <div class="row"><button type="button" data-do="time-indicator" data-on="true">Indicador sí</button><button type="button" data-do="time-indicator" data-on="false">Indicador no</button></div>
+  </form>
+  <div class="card"><h2>Cronómetro</h2>
+    <div class="row"><button data-do="chronograph" data-mode="1">Iniciar</button><button data-do="chronograph" data-mode="2">Pausar</button><button data-do="chronograph" data-mode="3">Continuar</button><button data-do="chronograph" data-mode="0">Poner a cero</button></div>
+  </div>
+  <form class="card" data-do="countdown"><h2>Cuenta atrás</h2>
+    <div class="row"><label>Minutos<input type="number" name="minutes" min="0" max="99" value="5"></label><label>Segundos<input type="number" name="seconds" min="0" max="59" value="0"></label></div>
+    <div class="row"><button class="primary" name="mode" value="1">Iniciar</button><button name="mode" value="2">Pausar</button><button name="mode" value="3">Reanudar</button><button name="mode" value="0">Desactivar</button></div>
+  </form>
+</section>
+
+<section id="score">
+  <form class="card wide" data-do="scoreboard" id="scoreForm"><h2>Marcador</h2>
+    <div class="score">
+      <div><input type="number" name="left" min="0" max="999" value="0" aria-label="Puntos izquierda"><button type="button" data-score="left:1">+1</button><button type="button" data-score="left:-1">−1</button></div>
+      <b>:</b>
+      <div><input type="number" name="right" min="0" max="999" value="0" aria-label="Puntos derecha"><button type="button" data-score="right:1">+1</button><button type="button" data-score="right:-1">−1</button></div>
+    </div>
+    <div class="row"><button class="primary">Enviar marcador</button><button type="button" id="zero">0 : 0</button></div>
+  </form>
+</section>
+
+<section id="weather">
+  <form class="card wide" data-do="weather"><h2>El tiempo</h2>
+    <p>Datos de <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a>, sin clave.</p>
+    <label>Ciudad<input name="city" required></label>
+    <label class="check"><input type="checkbox" name="forecast"> Animación de las próximas 6 horas</label>
+    <button class="primary">Mostrar el tiempo</button>
+  </form>
+</section>
+
+<section id="lab">
+  <div class="card"><h2>Ritmo</h2>
+    <p>El muñeco que baila, y parar la animación.</p>
+    <div class="row"><button data-do="dance" data-beats="20">Hacer bailar</button><button data-do="stop-rhythm">Parar ritmo</button></div>
+  </div>
+  <form class="card" data-do="image-rhythm"><h2>Ritmo manual</h2>
+    <label>Valor<input type="number" name="value" min="0" max="255" value="1"></label><button>Enviar</button>
+  </form>
+  <p class="note">Funciones experimentales: la librería no sabe qué hacen algunas, o avisa de que no funcionan.</p>
+  <form class="card" data-do="mic-type"><h2>Tipo de micrófono</h2><label>Valor<input type="number" name="value" min="0" max="255" value="0"></label><button>Enviar</button></form>
+  <form class="card" data-do="speed"><h2>Velocidad (sin documentar)</h2><label>Valor<input type="number" name="value" min="0" max="255" value="50"></label><button>Enviar</button></form>
+  <form class="card" data-do="joint"><h2>Modo «joint» (sin documentar)</h2><label>Valor<input type="number" name="value" min="0" max="255" value="0"></label><button>Enviar</button></form>
+  <form class="card wide" data-do="raw" data-confirm="Un paquete incorrecto puede colgar el panel. ¿Enviar?"><h2>Paquete en bruto</h2>
+    <label>Bytes en hexadecimal<input name="hex" placeholder="05 00 07 01 01" required></label><button>Enviar bytes</button>
+  </form>
+</section>
+</main>
+
+<div id="toast" role="status" aria-live="polite"></div>
+<details id="history"><summary>Historial</summary><ul></ul></details>
+<script>
+"use strict";
+const $ = s => document.querySelector(s);
+const $$ = s => [...document.querySelectorAll(s)];
+const N = 32;                       // panel 32x32
+const DEMO = new URLSearchParams(location.search).has("demo");
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+/* ---------- avisos ---------- */
+let toastTimer;
+function toast(message, bad = false) {
+  const t = $("#toast");
+  t.textContent = message;
+  t.className = "show" + (bad ? " bad" : "");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => (t.className = ""), bad ? 6000 : 2000);
+  const li = document.createElement("li");
+  li.textContent = `${new Date().toLocaleTimeString()} · ${message}`;
+  $("#history ul").prepend(li);
+  while ($("#history ul").children.length > 50) $("#history ul").lastChild.remove();
+}
+const VERSION = "v2";
+function note(message) {
+  const li = document.createElement("li");
+  li.textContent = `${new Date().toLocaleTimeString()} · ${message}`;
+  $("#history ul").prepend(li);
+}
+function diagnose(message) { note(message); $("#history").open = true; }
+const limit = (promise, ms, what) => Promise.race([promise,
+  new Promise((_, reject) => setTimeout(() => reject(new Error(what + ": sin respuesta")), ms))]);
+function status(text, ok = false) {
+  $("#status").textContent = text;
+  $("#status").classList.toggle("ok", ok);
+}
+
+/* ---------- Bluetooth ---------- */
+const SERVICE = 0x00fa, WRITE = 0xfa02, NOTIFY = 0xfa03;
+let device = null, writer = null, chunk = 509, ackResolve = null, queue = Promise.resolve();
+window.sent = [];                   // modo demo
+
+const EXTRA = [0xae00, 0xff00, 0xfee7, 0x1800, 0x1801];   // solo para diagnosticar
+async function openGatt() {
+  let error;
+  for (let attempt = 1; attempt <= 3; attempt++) {   // Android suele fallar el primer intento
+    let step = "conectar";
+    try {
+      note(`Intento ${attempt}: conectando…`);
+      const server = await limit(device.gatt.connect(), 12000, step);
+      step = "buscar el servicio 00fa";
+      note("Enlace abierto. Buscando el servicio del panel…");
+      let service;
+      try { service = await limit(server.getPrimaryService(SERVICE), 10000, step); }
+      catch (e) {
+        const found = await server.getPrimaryServices().catch(() => []);
+        diagnose("Servicios visibles: " + (found.map(x => x.uuid.slice(0, 8)).join(", ") || "ninguno"));
+        throw e;
+      }
+      step = "abrir el canal fa02";
+      writer = await limit(service.getCharacteristic(WRITE), 10000, step);
+      try {
+        const notify = await limit(service.getCharacteristic(NOTIFY), 5000, "avisos");
+        await limit(notify.startNotifications(), 5000, "avisos");
+        notify.addEventListener("characteristicvaluechanged", e => {
+          const v = new Uint8Array(e.target.value.buffer);
+          if (v[0] === 5 && v[2] === 1 && ackResolve) ackResolve(v[4]);
+        });
+      } catch (e) { note("Sin avisos del panel (se envía igual): " + e.message); }
+      chunk = 509;
+      status(`Conectado · ${device.name || "panel"}`, true);
+      note("Conectado.");
+      return;
+    } catch (e) {
+      error = e;
+      diagnose(`Fallo al ${step}: ${e.name}: ${e.message}`);
+      device.gatt.disconnect(); await sleep(1500);
+    }
+  }
+  status("Sin conexión");
+  throw new Error("No se pudo conectar: " + error.message);
+}
+async function connect(showAll) {
+  if (DEMO) { device = { name: "demo" }; status("Demo", true); return; }
+  diagnose(`Web ${VERSION} · ${showAll ? "ver todos" : "buscar IDM-"}`);
+  if (!navigator.bluetooth) throw new Error("Este navegador no tiene Web Bluetooth. Usa Chrome.");
+  if (navigator.bluetooth.getAvailability && !(await navigator.bluetooth.getAvailability()))
+    throw new Error("Chrome no ve el Bluetooth. Actívalo y revisa los permisos de Chrome.");
+  const optionalServices = [SERVICE, ...EXTRA];
+  const options = showAll ? { acceptAllDevices: true, optionalServices }
+    : { filters: [{ namePrefix: "IDM-" }], optionalServices };
+  let chosen;
+  try { chosen = await navigator.bluetooth.requestDevice(options); }
+  catch (e) {
+    if (e.name !== "NotFoundError") throw e;
+    throw new Error("No se eligió ningún dispositivo. Si la lista salía vacía, prueba «Ver todos».");
+  }
+  note("Elegido: " + (chosen.name || "(sin nombre)"));
+  if (device?.gatt?.connected) device.gatt.disconnect();
+  device = chosen; writer = null;
+  device.addEventListener("gattserverdisconnected", () => { writer = null; status("Desconectado"); note("El panel se ha desconectado."); });
+  status("Conectando…");
+  await openGatt();
+}
+async function write(packet, reliable) {
+  if (DEMO) { window.sent.push(Array.from(packet)); return; }
+  for (let i = 0; i < packet.length;) {
+    const part = packet.slice(i, i + chunk);
+    try {
+      if (reliable && writer.properties.write) await writer.writeValueWithResponse(part);
+      else await writer.writeValueWithoutResponse(part);
+      i += part.length;
+    } catch (error) {
+      if (chunk > 20 && device.gatt.connected) { chunk = 20; continue; }  // MTU pequeno
+      throw error;
+    }
+  }
+  await sleep(10);
+}
+/* una operacion cada vez; reconecta si hace falta */
+function run(operation) {
+  const job = queue.then(async () => {
+    if (!device) throw new Error("Primero pulsa Conectar.");
+    if (!DEMO && (!writer || !device.gatt.connected)) await openGatt();
+    await operation();
+  });
+  queue = job.catch(() => {});
+  return job;
+}
+const send = (...packets) => run(async () => { for (const p of packets) await write(Uint8Array.from(p)); });
+
+/* ---------- protocolo (igual que la libreria de Python) ---------- */
+const le = (value, bytes) => Array.from({ length: bytes }, (_, i) => Math.floor(value / 256 ** i) % 256);
+const CRC = Array.from({ length: 256 }, (_, n) => {
+  for (let k = 0; k < 8; k++) n = n & 1 ? 0xedb88320 ^ (n >>> 1) : n >>> 1;
+  return n >>> 0;
+});
+function crc32(data) {
+  let c = 0xffffffff;
+  for (const b of data) c = CRC[(c ^ b) & 255] ^ (c >>> 8);
+  return (c ^ 0xffffffff) >>> 0;
+}
+function gifPayloads(gif) {
+  const out = [];
+  for (let i = 0; i < gif.length; i += 4096) {
+    const part = gif.slice(i, i + 4096);
+    out.push(Uint8Array.from([...le(part.length + 16, 2), 1, 0, i ? 2 : 0, ...le(gif.length, 4), ...le(crc32(gif), 4), 5, 0, 13, ...part]));
+  }
+  return out;
+}
+function pngPayload(png) {
+  const count = Math.ceil(png.length / 4096), out = [];
+  for (let i = 0; i < count; i++)
+    out.push(...le(png.length + count, 2), 0, 0, i ? 2 : 0, ...le(png.length, 4), ...png.slice(i * 4096, (i + 1) * 4096));
+  return Uint8Array.from(out);
+}
+const sendPng = png => run(async () => {
+  await write(Uint8Array.from([5, 0, 4, 1, 1]));          // modo dibujo
+  await write(pngPayload(png), true);
+});
+const sendGif = gif => run(async () => {
+  for (const block of gifPayloads(gif)) {
+    let timer;
+    const ack = new Promise(resolve => { ackResolve = resolve; timer = setTimeout(resolve, DEMO ? 0 : 3000); });
+    await write(block, true);
+    const state = await ack;
+    clearTimeout(timer); ackResolve = null;
+    if (state === 0 || state === 2) throw new Error("El panel ha rechazado el GIF" + (state === 2 ? " (sin espacio)." : "."));
+  }
+});
+
+const rgb = hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16));
+function int(value, low, high, name) {
+  const n = Number(value);
+  if (value === "" || !Number.isInteger(n) || n < low || n > high) throw new Error(`${name}: entre ${low} y ${high}`);
+  return n;
+}
+function pin(text) {
+  if (!/^[0-9]{6}$/.test(text)) throw new Error("La contraseña son 6 dígitos.");
+  return [0, 2, 4].map(i => Number(text.slice(i, i + 2)));
+}
+function timePacket(d) {
+  return [11, 0, 1, 128, d.getFullYear() % 100, d.getMonth() + 1, d.getDate(), d.getDay() || 7, d.getHours(), d.getMinutes(), d.getSeconds()];
+}
+
+/* ---------- imagenes ---------- */
+function newCanvas(w = N, h = N) {
+  const c = Object.assign(document.createElement("canvas"), { width: w, height: h });
+  return [c, c.getContext("2d", { willReadFrequently: true })];
+}
+function fitFrame(source, mode, smooth) {
+  const [canvas, ctx] = newCanvas();
+  ctx.fillStyle = "#000"; ctx.fillRect(0, 0, N, N);
+  ctx.imageSmoothingEnabled = smooth; ctx.imageSmoothingQuality = "high";
+  const w = source.displayWidth || source.width, h = source.displayHeight || source.height;
+  const k = mode === "cover" ? Math.max(N / w, N / h) : Math.min(N / w, N / h);
+  const dw = mode === "stretch" ? N : w * k, dh = mode === "stretch" ? N : h * k;
+  ctx.drawImage(source, (N - dw) / 2, (N - dh) / 2, dw, dh);
+  return canvas;
+}
+const pngBytes = canvas => new Promise(resolve => canvas.toBlob(async b => resolve(new Uint8Array(await b.arrayBuffer())), "image/png"));
+
+/* codificador GIF: paleta por fotograma y compresion LZW */
+function lzw(indexes) {
+  const out = []; let bits = 0, used = 0, size = 9, next = 258, table = new Map();
+  const emit = code => {
+    bits |= code << used; used += size;
+    while (used >= 8) { out.push(bits & 255); bits >>>= 8; used -= 8; }
+  };
+  emit(256);
+  let prefix = indexes[0];
+  for (let i = 1; i < indexes.length; i++) {
+    const k = indexes[i], key = prefix * 256 + k;
+    if (table.has(key)) { prefix = table.get(key); continue; }
+    emit(prefix);
+    if (next === 4096) { emit(256); table = new Map(); next = 258; size = 9; }
+    else { if (next === 1 << size) size++; table.set(key, next++); }
+    prefix = k;
+  }
+  emit(prefix);
+  if (next === 1 << size && size < 12) size++;
+  emit(257);
+  if (used) out.push(bits & 255);
+  return out;
+}
+function quantize(pixels) {
+  for (let drop = 0; drop < 8; drop++) {
+    const colors = new Map(), indexes = [], mask = (255 << drop) & 255;
+    for (let i = 0; i < pixels.length; i += 4) {
+      const key = ((pixels[i] & mask) << 16) | ((pixels[i + 1] & mask) << 8) | (pixels[i + 2] & mask);
+      if (!colors.has(key)) colors.set(key, colors.size);
+      indexes.push(colors.get(key));
+    }
+    if (colors.size <= 256) {
+      const palette = Array(768).fill(0);
+      for (const [key, i] of colors) palette.splice(i * 3, 3, key >> 16, (key >> 8) & 255, key & 255);
+      return [palette, indexes];
+    }
+  }
+}
+function encodeGif(frames) {          // frames: [{canvas, delay en ms}]
+  const out = [...new TextEncoder().encode("GIF89a"), ...le(N, 2), ...le(N, 2), 0, 0, 0,
+    0x21, 0xff, 11, ...new TextEncoder().encode("NETSCAPE2.0"), 3, 1, 0, 0, 0];
+  for (const { canvas, delay } of frames) {
+    const [palette, indexes] = quantize(canvas.getContext("2d").getImageData(0, 0, N, N).data);
+    const data = lzw(indexes);
+    out.push(0x21, 0xf9, 4, 4, ...le(Math.max(2, Math.round(delay / 10)), 2), 0, 0,
+      0x2c, 0, 0, 0, 0, ...le(N, 2), ...le(N, 2), 0x87, ...palette, 8);
+    for (let i = 0; i < data.length; i += 255) {
+      const block = data.slice(i, i + 255);
+      out.push(block.length, ...block);
+    }
+    out.push(0);
+  }
+  out.push(0x3b);
+  return Uint8Array.from(out);
+}
+async function processGif(file, mode) {
+  if (!window.ImageDecoder) throw new Error("Este navegador no puede procesar GIF: marca «sin procesar».");
+  const decoder = new ImageDecoder({ data: await file.arrayBuffer(), type: "image/gif" });
+  await decoder.tracks.ready;
+  await decoder.completed;
+  const count = Math.min(decoder.tracks.selectedTrack.frameCount, 64), frames = [];
+  for (let i = 0; i < count; i++) {
+    const { image } = await decoder.decode({ frameIndex: i });
+    frames.push({ canvas: fitFrame(image, mode, false), delay: (image.duration || 100000) / 1000 });
+    image.close();
+  }
+  return encodeGif(frames);
+}
+
+/* ---------- texto ---------- */
+let fontCount = 0;
+async function textPacket(v) {
+  const message = v.text.replace(/\n/g, " ");
+  if (!message || message.length > 200) throw new Error("Escribe entre 1 y 200 caracteres.");
+  let family = v.font;
+  if (v.fontfile?.size) {
+    const face = new FontFace("propia" + ++fontCount, await v.fontfile.arrayBuffer());
+    await face.load(); document.fonts.add(face); family = face.family;
+  }
+  const small = v.glyph === "8x16", w = small ? 8 : 16, h = small ? 16 : 32;
+  const size = int(v.font_size, 6, 32, "Tamaño");
+  const [, ctx] = newCanvas(w, h);
+  const bitmaps = [], chars = [...message];
+  for (const ch of chars) {
+    ctx.fillStyle = "#000"; ctx.fillRect(0, 0, w, h);
+    ctx.font = `bold ${size}px ${family}`; ctx.fillStyle = "#fff"; ctx.textAlign = "center";
+    const m = ctx.measureText("Hg");   // misma linea base para todos los caracteres
+    ctx.fillText(ch, w / 2, Math.round((h + m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) / 2), w);
+    const d = ctx.getImageData(0, 0, w, h).data;
+    bitmaps.push(small ? 2 : 5, 255, 255, 255);
+    for (let y = 0; y < h; y++)
+      for (let x = 0; x < w; x += 8) {
+        let byte = 0;
+        for (let b = 0; b < 8; b++) if (d[(y * w + x + b) * 4] > 110) byte |= 1 << b;
+        bitmaps.push(byte);
+      }
+  }
+  const body = [...le(chars.length, 2), 0, 1, int(v.mode, 0, 8, "Animación"), int(v.speed, 1, 100, "Velocidad"),
+    int(v.color_mode, 0, 5, "Color"), ...rgb(v.color), Number(v.bg_mode), ...rgb(v.bg_color), ...bitmaps];
+  return [...le(body.length + 16, 2), 3, 0, 0, ...le(body.length, 4), ...le(crc32(body), 4), 0, 0, 12, ...body];
+}
+
+/* ---------- el tiempo ---------- */
+function weatherKind(code, day) {
+  if (code === 0) return day ? "sol" : "luna";
+  if (code <= 2) return "parcial";
+  if (code === 3) return "nubes";
+  if (code <= 48) return "niebla";
+  if (code >= 95) return "tormenta";
+  if ((code >= 71 && code <= 77) || code === 85 || code === 86) return "nieve";
+  return "lluvia";
+}
+const DIGITS = { "-": "000000000111000000000", 0: "111101101101101101111", 1: "010110010010010010111", 2: "111001001111100100111",
+  3: "111001001111001001111", 4: "101101101111001001001", 5: "111100100111001001111", 6: "111100100111101101111",
+  7: "111001001001001001001", 8: "111101101111101101111", 9: "111101101111001001111" };
+function weatherFrame(code, day, temp, hour = -1) {
+  const [canvas, ctx] = newCanvas();
+  const rect = (c, x, y, w, h) => { ctx.fillStyle = c; ctx.fillRect(x, y, w, h); };
+  rect("#000", 0, 0, N, N);
+  const kind = weatherKind(code, day);
+  const disc = (c, x, y, r) => { for (let j = -r; j <= r; j++) { const k = Math.floor(Math.sqrt(r * r - j * j)); rect(c, x - k, y + j, 2 * k + 1, 1); } };
+  if (kind === "sol" || kind === "parcial") disc(day ? "#ffd000" : "#888", kind === "sol" ? 16 : 20, 8, 6);
+  if (kind === "luna") { disc("#ddd", 16, 8, 6); disc("#000", 19, 6, 5); }
+  if (!["sol", "luna", "niebla"].includes(kind)) {
+    const c = kind === "parcial" || kind === "nubes" ? "#ddd" : "#777";
+    disc(c, 11, 10, 4); disc(c, 17, 8, 5); rect(c, 8, 10, 16, 5); disc(c, 22, 11, 3);
+  }
+  if (kind === "niebla") for (let y = 3; y < 15; y += 3) rect("#999", 6 + (y % 2) * 3, y, 17, 1);
+  if (kind === "lluvia" || kind === "nieve") for (let x = 9; x < 25; x += 4) {
+    rect(kind === "nieve" ? "#fff" : "#08f", x, 16, 1, 1); rect(kind === "nieve" ? "#fff" : "#08f", x - 1, 18, 1, 1);
+  }
+  if (kind === "tormenta") { rect("#ff0", 16, 14, 2, 3); rect("#ff0", 15, 16, 2, 3); }
+  const text = String(Math.round(temp)), width = text.length * 8 + 4;
+  let x = Math.floor((N - width) / 2);
+  for (const ch of text) {
+    [...DIGITS[ch]].forEach((bit, i) => bit === "1" && rect("#fff", x + (i % 3) * 2, 20 + Math.floor(i / 3), 2, 1));
+    x += 8;
+  }
+  rect("#0cf", x, 20, 3, 3); rect("#000", x + 1, 21, 1, 1);        // grado
+  for (let i = 0; i <= hour; i++) rect("#ff3d71", 5 + i * 4, 30, 2, 2);
+  return canvas;
+}
+async function weather(v) {
+  const get = async url => { const r = await fetch(url); if (!r.ok) throw new Error("El servicio del tiempo no responde."); return r.json(); };
+  const places = await get("https://geocoding-api.open-meteo.com/v1/search?count=1&language=es&name=" + encodeURIComponent(v.city.trim()));
+  if (!places.results?.length) throw new Error("No encuentro esa ciudad.");
+  const { latitude, longitude } = places.results[0];
+  const data = await get(`https://api.open-meteo.com/v1/forecast?latitude=${latitude}&longitude=${longitude}&current=temperature_2m,weather_code,is_day&hourly=temperature_2m,weather_code,is_day&forecast_days=2&timezone=auto`);
+  const now = data.current;
+  if (!v.forecast) return sendPng(await pngBytes(weatherFrame(now.weather_code, now.is_day, now.temperature_2m)));
+  const h = data.hourly, start = Math.max(0, h.time.findIndex(t => t.slice(0, 13) === now.time.slice(0, 13)));
+  const frames = [0, 1, 2, 3, 4, 5].map(i => ({
+    canvas: weatherFrame(h.weather_code[start + i], h.is_day[start + i], h.temperature_2m[start + i], i), delay: 1000 }));
+  return sendGif(encodeGif(frames));
+}
+
+/* ---------- ordenes ---------- */
+const actions = {
+  screen: v => send([5, 0, 7, 1, v.on === "true" ? 1 : 0]),
+  brightness: v => send([5, 0, 4, 128, int(v.value, 5, 100, "Brillo")]),
+  flip: v => send([5, 0, 6, 128, v.flip === "true" ? 1 : 0]),
+  freeze: () => send([4, 0, 3, 0]),
+  time: v => send(timePacket(v.datetime ? new Date(v.datetime) : new Date())),
+  eco: v => {
+    const [a, b] = v.start.split(":").map(Number), [c, d] = v.end.split(":").map(Number);
+    return send([10, 0, 2, 128, v.enabled ? 1 : 0, a, b, c, d, int(v.light, 5, 100, "Brillo")]);
+  },
+  password: v => send([8, 0, 4, 2, 1, ...pin(v.password)]),
+  unlock: v => send([7, 0, 5, 2, ...pin(v.password)]),
+  reset: () => send([4, 0, 3, 128], [5, 0, 4, 128, 80]),
+  "factory-reset": () => send([17, 0, 2, 1, 12, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]),
+  clock: v => send([8, 0, 6, 1, int(v.style, 0, 7, "Estilo") | (v.date ? 128 : 0) | (v.h24 ? 64 : 0), ...rgb(v.color)]),
+  "time-indicator": v => send([5, 0, 7, 128, v.on === "true" ? 1 : 0]),
+  chronograph: v => send([5, 0, 9, 128, int(v.mode, 0, 3, "Modo")]),
+  countdown: v => {
+    const mode = int(v.mode, 0, 3, "Modo"), m = int(v.minutes, 0, 99, "Minutos"), s = int(v.seconds, 0, 59, "Segundos");
+    if (mode === 1 && !m && !s) throw new Error("La cuenta atrás no puede ser cero.");
+    return send([7, 0, 8, 128, mode, m, s]);
+  },
+  scoreboard: v => send([8, 0, 10, 128, ...le(int(v.left, 0, 999, "Izquierda"), 2), ...le(int(v.right, 0, 999, "Derecha"), 2)]),
+  fill: v => send([7, 0, 2, 2, ...rgb(v.color)]),
+  effect: () => {
+    const colors = $$("#colors input").map(i => rgb(i.value));
+    return send([6 + colors.length, 0, 3, 2, Number($("#effectForm").elements.style.value), 90, colors.length, ...colors.flat()]);
+  },
+  "diy-mode": v => send([5, 0, 4, 1, Number(v.mode)]),
+  text: async v => { const packet = await textPacket(v); return send(packet); },
+  image: async v => {
+    if (!v.file?.size) throw new Error("Elige una imagen.");
+    const bitmap = await createImageBitmap(v.file);
+    const canvas = fitFrame(bitmap, v.fit, !v.pixelated);
+    return v.method === "gif" ? sendGif(encodeGif([{ canvas, delay: 1000 }])) : sendPng(await pngBytes(canvas));
+  },
+  gif: async v => {
+    if (!v.file?.size) throw new Error("Elige un GIF.");
+    return sendGif(v.raw ? new Uint8Array(await v.file.arrayBuffer()) : await processGif(v.file, v.fit));
+  },
+  weather,
+  "mic-type": v => send([6, 0, 11, 128, int(v.value, 0, 255, "Valor")]),
+  "image-rhythm": v => send([6, 0, 0, 2, int(v.value, 0, 255, "Valor"), 1]),
+  dance: v => run(async () => {
+    for (let i = 0; i < Number(v.beats); i++) { await write(Uint8Array.from([6, 0, 0, 2, 1 + i % 7, 1])); await sleep(250); }
+  }),
+  "stop-rhythm": () => send([6, 0, 0, 2, 0, 0]),
+  speed: v => send([5, 0, 3, 1, int(v.value, 0, 255, "Valor")]),
+  joint: v => send([5, 0, 12, 128, int(v.value, 0, 255, "Valor")]),
+  raw: v => {
+    const hex = v.hex.replace(/\s+/g, "");
+    if (!hex || hex.length % 2 || /[^0-9a-f]/i.test(hex)) throw new Error("Bytes en hexadecimal, p. ej. 05 00 07 01 01");
+    return send(hex.match(/../g).map(x => parseInt(x, 16)));
+  },
+};
+
+/* ---------- interfaz ---------- */
+async function busy(button, work, done = "Enviado") {
+  if (button) button.disabled = true;
+  try { await work(); if (done) toast(done); }
+  catch (error) { toast(error.message, true); }
+  finally { if (button) button.disabled = false; }
+}
+$("#connect").onclick = e => busy(e.target, () => connect(false), "Conectado");
+$("#connectAll").onclick = e => busy(e.target, () => connect(true), "Conectado");
+$("#disconnect").onclick = () => { device?.gatt?.disconnect(); writer = null; device = null; status("Sin conexión"); };
+if (!navigator.bluetooth && !DEMO) $("#unsupported").hidden = false;
+
+$$("#tabs button").forEach(b => (b.onclick = () => {
+  $$("#tabs button, main section").forEach(x => x.classList.remove("on"));
+  b.classList.add("on");
+  $("#" + b.dataset.tab).classList.add("on");
+}));
+$$("button[data-do]").forEach(b => (b.onclick = () => {
+  const { do: name, confirm: question, ...values } = b.dataset;
+  if (question && !confirm(question)) return;
+  busy(b, async () => actions[name](values));
+}));
+$$("form[data-do]").forEach(form => (form.onsubmit = event => {
+  event.preventDefault();
+  if (form.dataset.confirm && !confirm(form.dataset.confirm)) return;
+  const values = Object.fromEntries(new FormData(form));
+  if (event.submitter?.name) values[event.submitter.name] = event.submitter.value;
+  busy(event.submitter, async () => actions[form.dataset.do](values));
+}));
+$$("input[type=range]").forEach(r => (r.oninput = () => (r.closest("label").querySelector("output").value = r.value)));
+$$("input[type=file][name=file]").forEach(input => (input.onchange = () => {
+  const img = input.closest("form").querySelector(".preview");
+  if (input.files[0]) img.src = URL.createObjectURL(input.files[0]);
+  else img.removeAttribute("src");
+}));
+$("#addColor").onclick = () => {
+  const n = $$("#colors input").length;
+  if (n >= 7) return toast("Máximo 7 colores", true);
+  $("#colors").append(Object.assign(document.createElement("input"), { type: "color", value: "#ffff00" }));
+};
+$("#delColor").onclick = () => {
+  if ($$("#colors input").length <= 2) return toast("Mínimo 2 colores", true);
+  $("#colors").lastElementChild.remove();
+};
+$$("[data-score]").forEach(b => (b.onclick = () => {
+  const [side, step] = b.dataset.score.split(":");
+  const input = $("#scoreForm").elements[side];
+  input.value = Math.min(999, Math.max(0, Number(input.value) + Number(step)));
+  $("#scoreForm").requestSubmit();
+}));
+$("#zero").onclick = () => { $("#scoreForm").reset(); $("#scoreForm").requestSubmit(); };
+
+/* ---------- lienzo ---------- */
+const canvas = $("#canvas"), ctx = canvas.getContext("2d");
+let grid = Array(N * N).fill("#000000"), painting = false, erasing = false;
+function render() {
+  const c = canvas.width / N;
+  ctx.fillStyle = "#222"; ctx.fillRect(0, 0, canvas.width, canvas.height);
+  grid.forEach((color, i) => { ctx.fillStyle = color; ctx.fillRect((i % N) * c, Math.floor(i / N) * c, c - 1, c - 1); });
+}
+function paint(event) {
+  const box = canvas.getBoundingClientRect();
+  const x = Math.floor((event.clientX - box.left) / box.width * N), y = Math.floor((event.clientY - box.top) / box.height * N);
+  if (x < 0 || y < 0 || x >= N || y >= N) return;
+  const color = erasing ? "#000000" : $("#pen").value;
+  if (grid[y * N + x] === color) return;
+  grid[y * N + x] = color; render();
+  if ($("#live").checked) send([10, 0, 5, 1, 0, ...rgb(color), x, y]).catch(e => toast(e.message, true));
+}
+canvas.onpointerdown = e => { painting = true; canvas.setPointerCapture(e.pointerId); paint(e); };
+canvas.onpointermove = e => painting && paint(e);
+canvas.onpointerup = canvas.onpointercancel = () => (painting = false);
+$("#eraser").onclick = e => { erasing = !erasing; e.target.setAttribute("aria-pressed", erasing); };
+$("#clear").onclick = () => { grid.fill("#000000"); render(); };
+function drawing() {
+  const [c, o] = newCanvas();
+  grid.forEach((color, i) => { o.fillStyle = color; o.fillRect(i % N, Math.floor(i / N), 1, 1); });
+  return c;
+}
+$("#save").onclick = () => Object.assign(document.createElement("a"), { href: drawing().toDataURL(), download: "dibujo.png" }).click();
+$("#load").onchange = async e => {
+  if (!e.target.files[0]) return;
+  try {
+    const d = fitFrame(await createImageBitmap(e.target.files[0]), "contain", false).getContext("2d").getImageData(0, 0, N, N).data;
+    grid = grid.map((_, i) => "#" + [0, 1, 2].map(k => d[i * 4 + k].toString(16).padStart(2, "0")).join(""));
+    render();
+  } catch { toast("No se pudo abrir la imagen", true); }
+  e.target.value = "";
+};
+$("#sendDrawing").onclick = e => busy(e.target, async () => sendPng(await pngBytes(drawing())));
+render();
+</script>
+</body>
+</html>
