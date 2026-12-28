@@ -120,7 +120,7 @@ body.solo nav,body.solo h1,body.solo #history{display:none}body.solo main{max-wi
     <label class="need"><span>Comida</span><meter id="need-comida" min="0" max="100" low="30" high="65" optimum="100"></meter><b></b></label><label class="need"><span>Energía</span><meter id="need-energia" min="0" max="100" low="30" high="65" optimum="100"></meter><b></b></label><label class="need"><span>Diversión</span><meter id="need-diversion" min="0" max="100" low="30" high="65" optimum="100"></meter><b></b></label><label class="need"><span>Higiene</span><meter id="need-higiene" min="0" max="100" low="30" high="65" optimum="100"></meter><b></b></label>
     <div class="row"><button data-pet="comer">Comer</button><button data-pet="jugar">Jugar</button><button data-pet="banar">Bañar</button><button data-pet="dormir" id="petSleep">Dormir</button></div>
     <div class="row"><button id="petShow" class="primary">Mostrar en el panel</button><button id="petNew">Nueva mascota</button></div>
-    <div class="row"><button id="petSound" aria-pressed="true">Sonido: sí</button><button id="petTune">Tocar melodía</button></div>
+    <div class="row"><button id="petSound" aria-pressed="true">Sonido: sí</button><button id="petTune">Tocar melodía</button><button type="button" id="alarmTest">Probar zumbador</button></div>
     <p id="petAge"></p>
   </div>
   <form class="card wide" id="alarmForm"><h2>Despertador (suena el panel)</h2>
@@ -128,7 +128,7 @@ body.solo nav,body.solo h1,body.solo #history{display:none}body.solo main{max-wi
       <label>Duración<select name="seconds"><option value="10">10 segundos</option><option value="30">30 segundos</option><option value="60">1 minuto</option></select></label></div>
     <div class="row"><label class="check"><input type="checkbox" name="day" value="0"> L</label><label class="check"><input type="checkbox" name="day" value="1"> M</label><label class="check"><input type="checkbox" name="day" value="2"> X</label><label class="check"><input type="checkbox" name="day" value="3"> J</label><label class="check"><input type="checkbox" name="day" value="4"> V</label><label class="check"><input type="checkbox" name="day" value="5"> S</label><label class="check"><input type="checkbox" name="day" value="6"> D</label></div>
     <p>Sin días marcados suena una sola vez.</p>
-    <div class="row"><button class="primary">Poner alarma</button><button type="button" id="alarmDel">Quitar</button><button type="button" id="alarmTest">Probar zumbador</button></div>
+    <div class="row"><button class="primary">Poner alarma</button><button type="button" id="alarmDel">Quitar</button></div>
     <p>Sustituye la alarma anterior. Tras sonar, el panel puede tardar unos 3 minutos en aceptar otra animación.</p>
   </form>
 </section>
