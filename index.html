@@ -49,6 +49,7 @@ canvas{width:100%;max-width:520px;aspect-ratio:1;align-self:center;background:#0
 #history{margin-top:24px;margin-bottom:80px;color:var(--muted)}
 #petView{width:100%;max-width:320px;image-rendering:pixelated;cursor:default}
 .need{flex-direction:row;align-items:center;gap:8px}.need span{width:70px}.need meter{flex:1;height:14px}.need b{width:28px;text-align:right}
+body.solo nav,body.solo h1,body.solo #history{display:none}body.solo main{max-width:520px}
 </style>
 </head>
 <body>
@@ -119,6 +120,7 @@ canvas{width:100%;max-width:520px;aspect-ratio:1;align-self:center;background:#0
     <label class="need"><span>Comida</span><meter id="need-comida" min="0" max="100" low="30" high="65" optimum="100"></meter><b></b></label><label class="need"><span>Energía</span><meter id="need-energia" min="0" max="100" low="30" high="65" optimum="100"></meter><b></b></label><label class="need"><span>Diversión</span><meter id="need-diversion" min="0" max="100" low="30" high="65" optimum="100"></meter><b></b></label><label class="need"><span>Higiene</span><meter id="need-higiene" min="0" max="100" low="30" high="65" optimum="100"></meter><b></b></label>
     <div class="row"><button data-pet="comer">Comer</button><button data-pet="jugar">Jugar</button><button data-pet="banar">Bañar</button><button data-pet="dormir" id="petSleep">Dormir</button></div>
     <div class="row"><button id="petShow" class="primary">Mostrar en el panel</button><button id="petNew">Nueva mascota</button></div>
+    <div class="row"><button id="petSound" aria-pressed="true">Sonido: sí</button><button id="petTune">Tocar melodía</button></div>
     <p id="petAge"></p>
   </div>
 </section>
@@ -858,6 +860,43 @@ function draw() {
   $("#petSleep").textContent = pet.asleep ? "Despertar" : "Dormir";
   $("#petAge").textContent = `Edad: ${Math.floor((Date.now() - pet.born) / 86400000)} días`;
 }
+/* melodias propias, sonando en el movil (Web Audio): [nota MIDI, duracion en pulsos] */
+const TUNES = {
+  comer: [[72,1],[76,1],[72,1],[76,1],[79,2]],
+  jugar: [[72,1],[74,1],[76,1],[79,1],[76,1],[79,1],[84,2]],
+  banar: [[84,1],[81,1],[77,1],[81,1],[84,1],[86,2]],
+  dormir: [[76,2],[72,2],[74,2],[71,2],[72,4]],
+  despertar: [[67,1],[72,1],[76,1],[79,2]],
+  no: [[55,2],[50,3]],
+  saludo: [[72,1],[76,1],[79,1],[84,2],[79,1],[81,1],[77,1],[74,2],[76,1],[79,1],[72,3]],
+};
+let audio, output, soundOn = true;
+try { soundOn = localStorage.getItem(KEY + "sonido") !== "no"; } catch { /* sin guardado */ }
+function play(name) {
+  const Context = window.AudioContext || window.webkitAudioContext;
+  if (!soundOn || !Context) return;
+  audio = audio || new Context();
+  audio.resume();
+  output?.disconnect();                      // corta la melodia anterior
+  output = audio.createGain();
+  output.connect(audio.destination);
+  let when = audio.currentTime + 0.03;
+  const beat = name === "dormir" ? 0.22 : 0.13;
+  for (const [midi, length] of TUNES[name]) {
+    const osc = audio.createOscillator(), gain = audio.createGain(), end = when + length * beat;
+    osc.type = "square";
+    osc.frequency.value = 440 * 2 ** ((midi - 69) / 12);
+    gain.gain.setValueAtTime(0.12, when);
+    gain.gain.exponentialRampToValueAtTime(0.001, end);
+    osc.connect(gain).connect(output);
+    osc.start(when); osc.stop(end);
+    when = end;
+  }
+}
+function soundLabel() {
+  $("#petSound").textContent = `Sonido: ${soundOn ? "sí" : "no"}`;
+  $("#petSound").setAttribute("aria-pressed", soundOn);
+}
 function react(state) {
   temporary = state;
   clearTimeout(timer);
@@ -865,13 +904,13 @@ function react(state) {
 }
 function act(name) {
   tick();
-  if (name === "dormir") { pet.asleep = !pet.asleep; temporary = null; clearTimeout(timer); }
-  else if (pet.asleep || (name === "comer" && pet.comida > 92) || (name === "jugar" && pet.energia < 15)) react("no");
+  if (name === "dormir") { pet.asleep = !pet.asleep; temporary = null; clearTimeout(timer); play(pet.asleep ? "dormir" : "despertar"); }
+  else if (pet.asleep || (name === "comer" && pet.comida > 92) || (name === "jugar" && pet.energia < 15)) { react("no"); play("no"); }
   else {
     if (name === "comer") { pet.comida = clamp(pet.comida + 25); pet.higiene = clamp(pet.higiene - 5); }
     if (name === "jugar") { pet.diversion = clamp(pet.diversion + 25); pet.energia = clamp(pet.energia - 12); pet.comida = clamp(pet.comida - 6); }
     if (name === "banar") pet.higiene = 100;
-    react(name);
+    react(name); play(name);
   }
   save(); draw(); sync();
 }
@@ -879,6 +918,16 @@ $$("[data-pet]").forEach(b => (b.onclick = () => act(b.dataset.pet)));
 $("#petShow").onclick = () => {
   if (!device) return toast("Primero pulsa Conectar.", true);
   onPanel = null; sync();
+};
+$("#petTune").onclick = () => {
+  if (!soundOn) return toast("Activa primero el sonido.", true);
+  play("saludo");
+};
+$("#petSound").onclick = () => {
+  soundOn = !soundOn;
+  try { localStorage.setItem(KEY + "sonido", soundOn ? "si" : "no"); } catch { /* sin guardado */ }
+  if (!soundOn) output?.disconnect();
+  soundLabel();
 };
 $("#petNew").onclick = () => {
   if (!confirm("¿Empezar con una mascota nueva?")) return;
@@ -896,7 +945,13 @@ setInterval(() => {                             // vista previa en la interfaz
 setInterval(() => { tick(); draw(); if (onPanel) sync(); }, 15000);
 $("#disconnect").addEventListener("click", () => (onPanel = null));
 window.petFrame = frame;
-tick(); draw();
+soundLabel(); tick(); draw();
+/* direccion .../mascota: solo la mascota */
+if (/\/mascota(\/|\/index\.html)?$/.test(location.pathname)) {
+  $("#tabs [data-tab=pet]").click();
+  document.body.classList.add("solo");
+  document.title = "Mi mascota";
+}
 })();
 </script>
 </body>
