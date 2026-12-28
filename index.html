@@ -120,7 +120,7 @@ body.solo nav,body.solo h1,body.solo #history{display:none}body.solo main{max-wi
     <label class="need"><span>Comida</span><meter id="need-comida" min="0" max="100" low="30" high="65" optimum="100"></meter><b></b></label><label class="need"><span>Energía</span><meter id="need-energia" min="0" max="100" low="30" high="65" optimum="100"></meter><b></b></label><label class="need"><span>Diversión</span><meter id="need-diversion" min="0" max="100" low="30" high="65" optimum="100"></meter><b></b></label><label class="need"><span>Higiene</span><meter id="need-higiene" min="0" max="100" low="30" high="65" optimum="100"></meter><b></b></label>
     <div class="row"><button data-pet="comer">Comer</button><button data-pet="jugar">Jugar</button><button data-pet="banar">Bañar</button><button data-pet="dormir" id="petSleep">Dormir</button></div>
     <div class="row"><button id="petShow" class="primary">Mostrar en el panel</button><button id="petNew">Nueva mascota</button></div>
-    <div class="row"><button id="petSound" aria-pressed="true">Sonido: sí</button><button id="petTune">Tocar melodía</button><button type="button" id="alarmTest">Probar zumbador</button><button type="button" id="beepNow">Pitar ya (prueba)</button></div>
+    <div class="row"><button id="petSound" aria-pressed="true">Sonido: sí</button><button id="petTune">Tocar melodía</button><button type="button" id="alarmTest">Probar zumbador</button><button type="button" id="petBeep">Pitido en el panel: sí</button></div>
     <p id="petAge"></p>
   </div>
   <form class="card wide" id="alarmForm"><h2>Despertador (suena el panel)</h2>
@@ -129,6 +129,7 @@ body.solo nav,body.solo h1,body.solo #history{display:none}body.solo main{max-wi
     <div class="row"><label class="check"><input type="checkbox" name="day" value="0"> L</label><label class="check"><input type="checkbox" name="day" value="1"> M</label><label class="check"><input type="checkbox" name="day" value="2"> X</label><label class="check"><input type="checkbox" name="day" value="3"> J</label><label class="check"><input type="checkbox" name="day" value="4"> V</label><label class="check"><input type="checkbox" name="day" value="5"> S</label><label class="check"><input type="checkbox" name="day" value="6"> D</label></div>
     <p>Sin días marcados suena una sola vez.</p>
     <div class="row"><button class="primary">Poner alarma</button><button type="button" id="alarmDel">Quitar</button></div>
+    <p>El pitido de la mascota usa esta misma alarma: al poner el despertador se desactiva solo.</p>
     <p>Sustituye la alarma anterior. Tras sonar, el panel puede tardar unos 3 minutos en aceptar otra animación.</p>
   </form>
 </section>
@@ -874,7 +875,7 @@ const current = () => temporary || mood();
 
 async function sync() {                       // solo envia cuando cambia la animacion
   wanted = current();
-  if (sending || !device) return;
+  if (sending || !device || Date.now() < holdUntil) return;
   sending = true;
   try {
     while (device && wanted !== onPanel) {
@@ -943,7 +944,8 @@ function act(name) {
     if (name === "banar") pet.higiene = 100;
     react(name); play(name);
   }
-  save(); draw(); sync();
+  save(); draw();
+  if (panelBeep && device) beep(current()); else sync();
 }
 $$("[data-pet]").forEach(b => (b.onclick = () => act(b.dataset.pet)));
 $("#petShow").onclick = () => {
@@ -989,6 +991,7 @@ $("#alarmForm").onsubmit = event => {
   event.preventDefault();
   const data = new FormData(event.target);
   const [hour, minute] = data.get("time").split(":").map(Number);
+  setBeep(false);                              // para no borrar el despertador
   const flags = data.getAll("day").reduce((f, d) => f | (1 << (Number(d) + 1)), 1);
   busy(event.submitter, () => setAlarm(hour, minute, flags, Number(data.get("seconds"))), "Alarma puesta");
 };
@@ -1003,19 +1006,32 @@ $("#alarmTest").onclick = e => busy(e.target, async () => {
   await setAlarm(when.getHours(), when.getMinutes(), 1, 10);
   toast(`Sonará a las ${String(when.getHours()).padStart(2, "0")}:${String(when.getMinutes()).padStart(2, "0")}`);
 }, null);
-/* experimento: adelantar el reloj del panel para que la alarma salte en unos segundos */
-$("#beepNow").onclick = e => busy(e.target, async () => {
-  if (!device) throw new Error("Primero pulsa Conectar.");
+/* pitido en el panel: se adelanta su reloj a 3 s de una alarma que lleva la animacion de la accion */
+let panelBeep = true, holdUntil = 0, clockTimer, holdTimer;
+try { panelBeep = localStorage.getItem(KEY + "pitido") !== "no"; } catch { /* sin guardado */ }
+function setBeep(value) {
+  panelBeep = value;
+  try { localStorage.setItem(KEY + "pitido", value ? "si" : "no"); } catch { /* sin guardado */ }
+  $("#petBeep").textContent = `Pitido en el panel: ${value ? "sí" : "no"}`;
+  $("#petBeep").setAttribute("aria-pressed", value);
+}
+$("#petBeep").onclick = () => setBeep(!panelBeep);
+async function beep(state) {
   const clock = new Date();
-  clock.setSeconds(55, 0);
+  clock.setSeconds(57, 0);
   const next = new Date(clock.getTime() + 60000);
-  await sendAlarm(encodeGif(frames("feliz")), { hour: next.getHours(), minute: next.getMinutes(), flags: 1, seconds: 2 }, clock);
-  onPanel = null;
-  toast("Debería pitar en unos 5 segundos…");
-  await sleep(12000);
-  await send(timePacket(new Date()));            // devuelve la hora real
-  note("Reloj del panel puesto en hora. El despertador anterior queda sustituido.");
-}, null);
+  clearTimeout(clockTimer);
+  // tras sonar, el panel puede ignorar animaciones nuevas unos 3 minutos
+  holdUntil = Date.now() + 190000;
+  clearTimeout(holdTimer);
+  holdTimer = setTimeout(() => { onPanel = null; sync(); }, 191000);
+  try {
+    await sendAlarm(encodeGif(frames(state)), { hour: next.getHours(), minute: next.getMinutes(), flags: 1, seconds: 2 }, clock);
+    onPanel = state;
+  } catch (error) { holdUntil = 0; onPanel = null; toast(error.message, true); }
+  clockTimer = setTimeout(() => send(timePacket(new Date())).catch(e => toast(e.message, true)), 12000);
+}
+setBeep(panelBeep);
 soundLabel(); tick(); draw();
 /* direccion .../mascota: solo la mascota */
 if (/\/mascota(\/|\/index\.html)?$/.test(location.pathname)) {
