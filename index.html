@@ -254,7 +254,12 @@ body.solo nav,body.solo h1,body.solo #history{display:none}body.solo main{max-wi
     <label>Valor<input type="number" name="value" min="0" max="255" value="1"></label><button>Enviar</button>
   </form>
   <p class="note">Funciones experimentales: la librería no sabe qué hacen algunas, o avisa de que no funcionan.</p>
-  <form class="card" data-do="mic-type"><h2>Tipo de micrófono</h2><label>Valor<input type="number" name="value" min="0" max="255" value="0"></label><button>Enviar</button></form>
+  <form class="card" data-do="mic-type"><h2>Micrófono del panel</h2>
+    <p>El panel reacciona solo al ruido y a los golpes. Para salir, muestra otra cosa, por ejemplo el reloj.</p>
+    <label>Escena<select name="value"><option value="1">Escena 1</option><option value="2">Escena 2</option><option value="3">Escena 3</option><option value="4">Escena 4</option><option value="5">Escena 5</option></select></label>
+    <label><span>Sensibilidad <output>50</output></span><input type="range" name="sens" min="0" max="100" value="50"></label>
+    <button class="primary">Activar micrófono</button>
+  </form>
   <form class="card" data-do="speed"><h2>Velocidad (sin documentar)</h2><label>Valor<input type="number" name="value" min="0" max="255" value="50"></label><button>Enviar</button></form>
   <form class="card" data-do="joint"><h2>Modo «joint» (sin documentar)</h2><label>Valor<input type="number" name="value" min="0" max="255" value="0"></label><button>Enviar</button></form>
   <form class="card wide" data-do="raw" data-confirm="Un paquete incorrecto puede colgar el panel. ¿Enviar?"><h2>Paquete en bruto</h2>
@@ -686,7 +691,7 @@ const actions = {
     return sendGif(v.raw ? new Uint8Array(await v.file.arrayBuffer()) : await processGif(v.file, v.fit));
   },
   weather,
-  "mic-type": v => send([6, 0, 11, 128, int(v.value, 0, 255, "Valor")]),
+  "mic-type": v => send([6, 0, 11, 128, int(v.value, 1, 5, "Escena"), int(v.sens, 0, 100, "Sensibilidad")]),
   "image-rhythm": v => send([6, 0, 0, 2, int(v.value, 0, 255, "Valor"), 1]),
   dance: v => run(async () => {
     for (let i = 0; i < Number(v.beats); i++) { await write(Uint8Array.from([6, 0, 0, 2, 1 + i % 7, 1])); await sleep(250); }
