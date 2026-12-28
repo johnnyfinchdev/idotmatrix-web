@@ -260,6 +260,15 @@ function toast(message, bad = false) {
   $("#history ul").prepend(li);
   while ($("#history ul").children.length > 50) $("#history ul").lastChild.remove();
 }
+const VERSION = "v2";
+function note(message) {
+  const li = document.createElement("li");
+  li.textContent = `${new Date().toLocaleTimeString()} · ${message}`;
+  $("#history ul").prepend(li);
+}
+function diagnose(message) { note(message); $("#history").open = true; }
+const limit = (promise, ms, what) => Promise.race([promise,
+  new Promise((_, reject) => setTimeout(() => reject(new Error(what + ": sin respuesta")), ms))]);
 function status(text, ok = false) {
   $("#status").textContent = text;
   $("#status").classList.toggle("ok", ok);
@@ -270,37 +279,65 @@ const SERVICE = 0x00fa, WRITE = 0xfa02, NOTIFY = 0xfa03;
 let device = null, writer = null, chunk = 509, ackResolve = null, queue = Promise.resolve();
 window.sent = [];                   // modo demo
 
+const EXTRA = [0xae00, 0xff00, 0xfee7, 0x1800, 0x1801];   // solo para diagnosticar
 async function openGatt() {
   let error;
-  for (let attempt = 0; attempt < 3; attempt++) {   // Android suele fallar el primer intento
+  for (let attempt = 1; attempt <= 3; attempt++) {   // Android suele fallar el primer intento
+    let step = "conectar";
     try {
-      const server = await device.gatt.connect();
-      const service = await server.getPrimaryService(SERVICE);
-      writer = await service.getCharacteristic(WRITE);
+      note(`Intento ${attempt}: conectando…`);
+      const server = await limit(device.gatt.connect(), 12000, step);
+      step = "buscar el servicio 00fa";
+      note("Enlace abierto. Buscando el servicio del panel…");
+      let service;
+      try { service = await limit(server.getPrimaryService(SERVICE), 10000, step); }
+      catch (e) {
+        const found = await server.getPrimaryServices().catch(() => []);
+        diagnose("Servicios visibles: " + (found.map(x => x.uuid.slice(0, 8)).join(", ") || "ninguno"));
+        throw e;
+      }
+      step = "abrir el canal fa02";
+      writer = await limit(service.getCharacteristic(WRITE), 10000, step);
       try {
-        const notify = await service.getCharacteristic(NOTIFY);
-        await notify.startNotifications();
+        const notify = await limit(service.getCharacteristic(NOTIFY), 5000, "avisos");
+        await limit(notify.startNotifications(), 5000, "avisos");
         notify.addEventListener("characteristicvaluechanged", e => {
           const v = new Uint8Array(e.target.value.buffer);
           if (v[0] === 5 && v[2] === 1 && ackResolve) ackResolve(v[4]);
         });
-      } catch { /* sin avisos: se envia igual */ }
+      } catch (e) { note("Sin avisos del panel (se envía igual): " + e.message); }
       chunk = 509;
       status(`Conectado · ${device.name || "panel"}`, true);
+      note("Conectado.");
       return;
-    } catch (e) { error = e; device.gatt.disconnect(); await sleep(800); }
+    } catch (e) {
+      error = e;
+      diagnose(`Fallo al ${step}: ${e.name}: ${e.message}`);
+      device.gatt.disconnect(); await sleep(1500);
+    }
   }
+  status("Sin conexión");
   throw new Error("No se pudo conectar: " + error.message);
 }
 async function connect(showAll) {
   if (DEMO) { device = { name: "demo" }; status("Demo", true); return; }
-  if (!navigator.bluetooth) throw new Error("Este navegador no tiene Web Bluetooth.");
-  const options = showAll ? { acceptAllDevices: true, optionalServices: [SERVICE] }
-    : { filters: [{ namePrefix: "IDM-" }], optionalServices: [SERVICE] };
-  const chosen = await navigator.bluetooth.requestDevice(options);
+  diagnose(`Web ${VERSION} · ${showAll ? "ver todos" : "buscar IDM-"}`);
+  if (!navigator.bluetooth) throw new Error("Este navegador no tiene Web Bluetooth. Usa Chrome.");
+  if (navigator.bluetooth.getAvailability && !(await navigator.bluetooth.getAvailability()))
+    throw new Error("Chrome no ve el Bluetooth. Actívalo y revisa los permisos de Chrome.");
+  const optionalServices = [SERVICE, ...EXTRA];
+  const options = showAll ? { acceptAllDevices: true, optionalServices }
+    : { filters: [{ namePrefix: "IDM-" }], optionalServices };
+  let chosen;
+  try { chosen = await navigator.bluetooth.requestDevice(options); }
+  catch (e) {
+    if (e.name !== "NotFoundError") throw e;
+    throw new Error("No se eligió ningún dispositivo. Si la lista salía vacía, prueba «Ver todos».");
+  }
+  note("Elegido: " + (chosen.name || "(sin nombre)"));
   if (device?.gatt?.connected) device.gatt.disconnect();
   device = chosen; writer = null;
-  device.addEventListener("gattserverdisconnected", () => { writer = null; status("Desconectado"); });
+  device.addEventListener("gattserverdisconnected", () => { writer = null; status("Desconectado"); note("El panel se ha desconectado."); });
   status("Conectando…");
   await openGatt();
 }
@@ -619,7 +656,7 @@ const actions = {
 async function busy(button, work, done = "Enviado") {
   if (button) button.disabled = true;
   try { await work(); if (done) toast(done); }
-  catch (error) { if (error.name !== "NotFoundError") toast(error.message, true); }
+  catch (error) { toast(error.message, true); }
   finally { if (button) button.disabled = false; }
 }
 $("#connect").onclick = e => busy(e.target, () => connect(false), "Conectado");
