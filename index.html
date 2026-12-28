@@ -122,6 +122,10 @@ body.solo nav,body.solo h1,body.solo #history{display:none}body.solo main{max-wi
     <div class="row"><button id="petShow" class="primary">Mostrar en el panel</button><button id="petNew">Nueva mascota</button></div>
     <div class="row"><button id="petSound" aria-pressed="true">Sonido: sí</button><button id="petTune">Tocar melodía</button><button type="button" id="alarmTest">Probar zumbador</button><button type="button" id="petBeep">Pitido en el panel: sí</button></div>
     <p id="petAge"></p>
+    <details><summary>Prueba: cortar el pitido</summary>
+      <p>Cada botón hace sonar la alarma e intenta cortarla al segundo. Apunta cuál deja solo unos 2 pitidos.</p>
+      <div class="row"><button data-cut="1">Corte 1</button><button data-cut="2">Corte 2</button><button data-cut="3">Corte 3</button></div>
+    </details>
   </div>
   <form class="card wide" id="alarmForm"><h2>Despertador (suena el panel)</h2>
     <div class="row"><label>Hora<input type="time" name="time" value="08:00" required></label>
@@ -1032,6 +1036,28 @@ async function beep(state) {
   clockTimer = setTimeout(() => send(timePacket(new Date())).catch(e => toast(e.message, true)), 12000);
 }
 setBeep(panelBeep);
+/* experimento: que orden detiene la alarma */
+const CUTS = {
+  2: async () => { await send([5, 0, 7, 1, 0]); await sleep(400); await send([5, 0, 7, 1, 1]); },  // apagar y encender
+  3: () => send([4, 0, 3, 128]),                                                  // reiniciar
+};
+$$("[data-cut]").forEach(b => (b.onclick = () => busy(b, async () => {
+  if (!device) throw new Error("Primero pulsa Conectar.");
+  const clock = new Date();
+  clock.setSeconds(57, 0);
+  const next = new Date(clock.getTime() + 60000);
+  const a = { hour: next.getHours(), minute: next.getMinutes(), flags: 1, seconds: 10 };
+  clearTimeout(clockTimer);
+  const started = Date.now();
+  await sendAlarm(encodeGif(frames("feliz")), a, clock);
+  onPanel = null;
+  await sleep(Math.max(0, started + 4200 - Date.now()));      // suena a los 3 s; se corta 1 s despues
+  if (b.dataset.cut === "1") await send(alarmOff(a));             // quitar la alarma
+  else await CUTS[b.dataset.cut]();
+  note(`Corte ${b.dataset.cut} enviado.`);
+  await sleep(9000);
+  await send(timePacket(new Date()));
+}, null)));
 soundLabel(); tick(); draw();
 /* direccion .../mascota: solo la mascota */
 if (/\/mascota(\/|\/index\.html)?$/.test(location.pathname)) {
